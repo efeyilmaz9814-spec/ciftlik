@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Çiftlik</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f4f1e8;--card:#fff;--ink:#23301f;--mut:#6b7a63;--acc:#4c8a2b;--accI:#fff;--bd:#d9d4c3;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#161b14;--card:#202820;--ink:#e8efe2;--mut:#93a38b;--acc:#7bc24f;--accI:#12200a;--bd:#33402f;--err:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;display:flex;justify-content:center;padding:16px}
+main{width:100%;max-width:420px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:18px;margin-bottom:12px}
+h1{margin:0 0 16px;font-size:1.75rem}
+button,input{font:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--acc) 55%,transparent);outline-offset:2px}
+input{width:100%;padding:12px;margin:0 0 10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--ink);font-size:1rem}
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:4px;margin-bottom:14px;border:1px solid var(--bd);border-radius:12px}
+.tab{padding:9px;border:0;border-radius:8px;background:transparent;color:var(--mut);font-weight:600}
+.tab.on{background:var(--acc);color:var(--accI)}
+.err{min-height:1.4em;margin:-2px 0 8px;color:var(--err);font-size:.9rem}
+.btn{width:100%;padding:12px;border:0;border-radius:10px;background:var(--acc);color:var(--accI);font-weight:600}
+button:disabled{cursor:not-allowed;opacity:.5}
+.hide{display:none!important}
+.coins{margin-top:14px;font-size:1.8rem;font-weight:700;font-variant-numeric:tabular-nums}
+.rate{margin:2px 0 14px;color:var(--mut);font-size:.95rem}
+.field{width:100%;aspect-ratio:1.3;border:0;border-radius:16px;background:linear-gradient(#8bc34a,#558b2f);font-size:5rem;box-shadow:inset 0 -6px 0 #0002;transition:filter .15s,transform .15s}
+.field:hover{filter:brightness(1.05)}
+.field:active{transform:scale(.98)}
+.up{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 12px;padding:10px 0}
+.up+.up{border-top:1px solid var(--bd)}
+.up strong{font-size:1rem}
+.up small{grid-column:1;color:var(--mut)}
+.up button,#logout{padding:9px 12px;border:1px solid var(--bd);border-radius:9px;background:var(--bg);color:var(--ink);font-weight:600}
+.up button{grid-column:2;grid-row:1 / span 2}
+#logout{float:right}
+.card:has(#who)::after{display:block;clear:both;content:""}
+@media (max-width:360px){body{padding:10px}.card{padding:15px}.field{font-size:4rem}}
+</style>
+</head>
+<body>
+<main>
+  <section id="auth" class="card">
+    <h1>🌾 Çiftlik</h1>
+    <div class="tabs">
+      <button class="tab on" id="tLogin" type="button">Giriş</button>
+      <button class="tab" id="tReg" type="button">Kayıt ol</button>
+    </div>
+    <input id="u" placeholder="Kullanıcı adı" autocapitalize="none" autocomplete="username" aria-label="Kullanıcı adı">
+    <input id="p" type="password" placeholder="Şifre" autocomplete="current-password" aria-label="Şifre">
+    <div class="err" id="err" role="alert"></div>
+    <button class="btn" id="go" type="button">Giriş yap</button>
+  </section>
+
+  <section id="game" class="hide">
+    <div class="card">
+      <strong id="who"></strong>
+      <button id="logout" type="button">Çıkış</button>
+      <div class="coins">🪙 <span id="coins">0</span></div>
+      <div class="rate" id="rate"></div>
+      <button class="field" id="field" type="button" aria-label="Hasat et">🌾</button>
+    </div>
+    <div class="card">
+      <div class="up"><strong>Daha iyi çapa</strong><small id="d1"></small><button id="b1" type="button"></button></div>
+      <div class="up"><strong>Çiftçi tut</strong><small id="d2"></small><button id="b2" type="button"></button></div>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+  var $=function(i){return document.getElementById(i)};
+  var mode="login", user=null, st=null, tick=null;
+
+  function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+  function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+  function lsDel(k){try{localStorage.removeItem(k)}catch(e){}}
+  function key(n){return "farm:u:"+n.toLowerCase()}
+
+  function hex(buf){return Array.prototype.map.call(new Uint8Array(buf),function(b){return ("0"+b.toString(16)).slice(-2)}).join("")}
+  function hashPw(pw,salt){
+    var s=salt+":"+pw;
+    if(window.crypto&&crypto.subtle&&window.TextEncoder){
+      return crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)).then(hex);
+    }
+    var h=5381;for(var i=0;i<s.length;i++){h=((h<<5)+h+s.charCodeAt(i))|0}
+    return Promise.resolve("f"+h);
+  }
+  function rnd(){return Math.random().toString(36).slice(2)+Date.now().toString(36)}
+
+  function setMode(m){
+    mode=m;
+    $("tLogin").classList.toggle("on",m==="login");
+    $("tReg").classList.toggle("on",m==="reg");
+    $("go").textContent=m==="login"?"Giriş yap":"Hesap oluştur";
+    $("p").autocomplete=m==="login"?"current-password":"new-password";
+    $("err").textContent="";
+  }
+  $("tLogin").onclick=function(){setMode("login")};
+  $("tReg").onclick=function(){setMode("reg")};
+
+  function newState(){return {coins:0,perClick:1,auto:0}}
+  function upCost1(){return Math.floor(10*Math.pow(1.5,st.perClick-1))}
+  function upCost2(){return Math.floor(25*Math.pow(1.6,st.auto))}
+
+  function save(){
+    if(!user)return;
+    var raw=lsGet(key(user));if(!raw)return;
+    try{var rec=JSON.parse(raw);rec.state=st;lsSet(key(user),JSON.stringify(rec))}catch(e){}
+  }
+
+  function render(){
+    $("coins").textContent=Math.floor(st.coins).toLocaleString("tr-TR");
+    $("rate").textContent="Tıklama başına "+st.perClick+" · Saniyede "+st.auto;
+    var c1=upCost1(),c2=upCost2();
+    $("b1").textContent="🪙 "+c1;$("b1").disabled=st.coins<c1;
+    $("b2").textContent="🪙 "+c2;$("b2").disabled=st.coins<c2;
+  }
+
+  function enter(name,state){
+    user=name;st=state;
+    lsSet("farm:session",name);
+    $("auth").classList.add("hide");$("game").classList.remove("hide");
+    $("who").textContent="👤 "+name;
+    render();
+    clearInterval(tick);
+    tick=setInterval(function(){if(st.auto>0){st.coins+=st.auto;render();save()}},1000);
+  }
+
+  function leave(){
+    save();clearInterval(tick);user=null;st=null;lsDel("farm:session");
+    $("game").classList.add("hide");$("auth").classList.remove("hide");
+    $("u").value="";$("p").value="";setMode("login");
+  }
+  $("logout").onclick=leave;
+
+  $("field").onclick=function(){st.coins+=st.perClick;render();save()};
+  $("b1").onclick=function(){var c=upCost1();if(st.coins>=c){st.coins-=c;st.perClick++;render();save()}};
+  $("b2").onclick=function(){var c=upCost2();if(st.coins>=c){st.coins-=c;st.auto++;render();save()}};
+
+  function submit(){
+    var n=$("u").value.trim(),p=$("p").value;
+    if(n.length<2){$("err").textContent="Kullanıcı adı en az 2 karakter olmalı.";return}
+    if(p.length<3){$("err").textContent="Şifre en az 3 karakter olmalı.";return}
+    var raw=lsGet(key(n)),rec=null;
+    try{rec=raw?JSON.parse(raw):null}catch(e){}
+    if(mode==="reg"){
+      if(rec){$("err").textContent="Bu kullanıcı adı zaten alınmış.";return}
+      var salt=rnd();
+      hashPw(p,salt).then(function(h){
+        var s=newState();
+        lsSet(key(n),JSON.stringify({name:n,salt:salt,hash:h,state:s}));
+        enter(n,s);
+      });
+    }else{
+      if(!rec){$("err").textContent="Böyle bir hesap yok. Önce kayıt ol.";return}
+      hashPw(p,rec.salt).then(function(h){
+        if(h!==rec.hash){$("err").textContent="Şifre yanlış.";return}
+        enter(rec.name,rec.state||newState());
+      });
+    }
+  }
+  $("go").onclick=submit;
+
+  var last=lsGet("farm:session");
+  if(last){
+    try{var r=JSON.parse(lsGet(key(last))||"null");if(r)enter(r.name,r.state||newState())}catch(e){}
+  }
+})();
+</script>
+</body>
+</html>
